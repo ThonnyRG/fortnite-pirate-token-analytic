@@ -9,6 +9,8 @@ DROP_TYPES = {
     "Gizmo", "Loading_Screen", "Jam_Track", "Pickaxe",
     "Backbling", "Vehicle_Decal", "Pirate_Shop_Access", "Gold_Outfit",
 }
+
+
 class DataCollector:
     def __init__(self, data_dir: str = "data"):
         self.data_dir = Path(data_dir)
@@ -25,9 +27,18 @@ class DataCollector:
     @staticmethod
     def _append(df: pd.DataFrame, path: Path) -> None:
         df.to_csv(path, mode="a", header=not path.exists(), index=False)
+   
+    # Golden hours Saturday 2:00pm to 4:00 pm and 9:00pm to 11:00pm boost 1.5x
+    def _calculate_multiplier(self, start_time: datetime) -> float:
+        if start_time.weekday() == 5:  # Saturday
+            if (14 <= start_time.hour < 16) or (21 <= start_time.hour < 23):
+                return 1.5
+        return 1.0
+    
+
 
     def register_match(self, build_mode, game_mode, start, end,
-                       chests_opened, drops=None, multiplier=1.5) -> int:
+                       chests_opened, drops=None) -> int:
         drops = drops or []
 
         if build_mode not in BUILD_MODES:
@@ -41,10 +52,14 @@ class DataCollector:
         start_dt = datetime.strptime(start, "%Y-%m-%d %H:%M")
         end_dt = datetime.strptime(end, "%Y-%m-%d %H:%M")
         duration_min = (end_dt - start_dt).total_seconds() / 60
+        
+        
         if duration_min <= 0:
             raise ValueError("end debe ser posterior a start")
 
         match_id = self._next_match_id()
+
+
 
         match_row = {
             "match_id": match_id,
@@ -54,7 +69,7 @@ class DataCollector:
             "game_mode": game_mode,
             "duration_min": round(duration_min, 1),
             "chests_opened": chests_opened,
-            "multiplier": multiplier,
+            "multiplier": self._calculate_multiplier(start_dt),
         }
         self._append(pd.DataFrame([match_row]), self.matches_file)
 
